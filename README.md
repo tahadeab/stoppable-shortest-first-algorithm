@@ -76,3 +76,22 @@ sjf1.sln
 ## License
 
 This project is distributed under the MIT License. See [LICENSE](LICENSE).
+
+## Web edition
+
+The repository now includes a separate browser application under [`web/`](web/). It is a React + Vite interface that runs the SJF calculation locally in the browser and has no dependency on the C# Windows Forms application, its executable, or a backend service.
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+The desktop and web editions share the same scheduling rules but remain independent build targets:
+
+| Edition | Location | Runtime | Dependency relationship |
+|---|---|---|---|
+| Desktop | `sjf1.sln` | Windows Forms / .NET Framework 4.7.2 | Standalone C# application |
+| Web | `web/` | React + Vite / browser | Standalone client-side application |
+
+See [`web/README.md`](web/README.md) for the full web workflow.

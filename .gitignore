@@ -11,6 +11,10 @@
 TestResults/
 coverage/
 artifacts/
+web/node_modules/
+web/dist/
+web/.manus-logs/
+web/.project-config.json
 
 # OS files
 .DS_Store
