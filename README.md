@@ -1,86 +1,78 @@
-Shortest Job First (SJF) Preemptive Algorithm with Graphical User Interface (GUI)
-Project Description
-This project is an application that demonstrates and simulates the Shortest Job First (SJF) Preemptive Algorithm for process scheduling in operating systems. The application provides a user-friendly Graphical User Interface (GUI) allowing users to input process details (arrival time, burst time), monitor the scheduling simulation, and view results and statistics such as average waiting time and average turnaround time.
+# Preemptive SJF Process Scheduler
 
-Features
-Process Input: Ability to add new processes with specified Arrival Time and Burst Time.
+A focused Windows Forms application for learning, validating, and visualizing **Preemptive Shortest Job First (SJF)** process scheduling. The project separates the scheduling engine from the user interface so that the algorithm can be reviewed and tested independently.
 
-Interactive Simulation: Step-by-step display of process execution sequence.
+## Product overview
 
-SJF Preemptive Scheduling: Accurate implementation of the SJF Preemptive algorithm logic, where the currently running process is interrupted (preempted) if a new process with a shorter remaining burst time arrives.
+The application accepts a process arrival time and CPU burst time, calculates the schedule using the shortest remaining processing time, and presents completion time, turnaround time, waiting time, averages, and a compact execution timeline. The implementation is deterministic: equal remaining times are resolved by arrival time and then process ID.
 
-Results Display: Calculation and display of Completion Time, Turnaround Time, and Waiting Time for each process.
+> **Terminology:** Preemptive SJF is also commonly called **Shortest Remaining Time First (SRTF)**. A running process may be interrupted when a newly arrived process has a shorter remaining time.
 
-Comprehensive Statistics: Calculation and display of average Turnaround Time and average Waiting Time for all processes.
+## Highlights
 
-Graphical User Interface (GUI): Intuitive and easy-to-use design built with C# Windows Forms or WPF.
+| Area | Product behavior |
+|---|---|
+| Input validation | Arrival time must be zero or greater; burst time must be greater than zero. |
+| Scheduling engine | Pure C# engine with no UI dependencies, deterministic tie-breaking, and idle CPU segments. |
+| Results | Completion Time (CT), Turnaround Time (TAT), Waiting Time (WT), and averages. |
+| Timeline | Consolidated segments such as `P1[0-2]`, `P2[2-5]`, and `Idle[5-7]`. |
+| Responsiveness | The calculation runs asynchronously so the form remains responsive. |
 
-How the Algorithm Works (SJF Preemptive)
-The Shortest Job First (SJF) Preemptive algorithm is a non-periodic scheduling algorithm where priority is given to the process with the shortest remaining execution time. The key characteristic here is "Preemptive," meaning that if a new process arrives in the ready queue and has a shorter execution time remaining than the currently running process, the running process will be immediately preempted, and the new process with the shortest time will begin execution. This ensures that the shortest available job is always executed first, which minimizes the average waiting time.
+## Requirements
 
-Getting Started
-To set up and run the project on your machine, follow these steps:
+The desktop application targets **.NET Framework 4.7.2** and Windows Forms. Use Windows with Visual Studio 2019 or newer, including the **.NET Framework 4.7.2 Developer Pack**. The repository can be opened through `sjf1.sln`.
 
-Prerequisites
-.NET SDK: Ensure you have the .NET SDK installed (preferably version 6.0 or newer, depending on the project's target framework).
+## Run locally
 
-Visual Studio: An integrated development environment such as Visual Studio 2019 or 2022.
+```bash
+git clone https://github.com/tahadeab/Stoppable-shortest-first-algorithm.git
+cd Stoppable-shortest-first-algorithm
+```
 
-Installation and Running
-Clone the repository:
-Open Command Prompt or Git Bash and clone the repository:
-Open the project in Visual Studio:
-Open the solution file (.sln) of the project using Visual Studio.
+Open `sjf1.sln` in Visual Studio, select `Release`, build the solution, and run the `sjf1` project. Enter one process at a time, then select **Start Scheduling** to calculate the results.
 
-Build the project:
-In Visual Studio, go to Build -> Build Solution (or press Ctrl+Shift+B).
+## Algorithm contract
 
-Run the application:
-Press F5 or click the Start button in Visual Studio to run the application.
+The engine is available in `sjf1/Scheduling/SjfScheduler.cs`:
 
-Usage
-After running the application, the main interface will appear:
+```csharp
+var result = SjfPreemptiveScheduler.Schedule(processes);
+```
 
-Add Processes:
+Each process must have a positive identifier, a non-negative arrival time, and a positive burst time. The returned result contains an immutable process view, a consolidated timeline, average waiting time, and average turnaround time.
 
-Enter the "Arrival Time" for the process in the designated field.
+The metrics follow these standard formulas:
 
-Enter the "Burst Time" for the process in the designated field.
+```text
+Turnaround Time = Completion Time - Arrival Time
+Waiting Time    = Turnaround Time - Burst Time
+```
 
-Click the "Add Process" button to add the process to the list.
+## Verification scenario
 
-Start Simulation:
+For the input below, the consolidated execution order is `P1`, `P2`, `P3`, `P4`, `P2`, and `P1`. The scheduling engine is designed to preserve the exact completion and metric values for this scenario.
 
-After adding all processes, click the "Start Simulation" button.
+| Process | Arrival | Burst |
+|---|---:|---:|
+| P1 | 0 | 8 |
+| P2 | 1 | 4 |
+| P3 | 2 | 2 |
+| P4 | 4 | 1 |
 
-The application will display the execution sequence in the output area (or a Gantt chart if available).
+The expected completion times are P1=15, P2=8, P3=4, and P4=5. The average waiting time is 2.50 and the average turnaround time is 6.25. On Windows, the solution builds in Release mode through Visual Studio or MSBuild.
 
-View Results:
+## Project structure
 
-Tables will appear containing the completion time, turnaround time, and waiting time for each process.
+```text
+sjf1.sln
+├── sjf1/
+│   ├── Form1.cs                         # Product UI and user interaction
+│   ├── Form1.Designer.cs                # Windows Forms layout
+│   ├── Scheduling/SjfScheduler.cs       # Pure scheduling domain engine
+│   └── Program.cs                        # Application entry point
+└── LICENSE
+```
 
-The average turnaround time and average waiting time will be displayed in their respective locations.
+## License
 
-Reset:
-
-Click the "Reset" button to clear all processes and results and start a new simulation.
-
-Project Structure
-The project typically consists of the following main components:
-
-Program.cs: The main entry point for the application.
-
-MainForm.cs (or similar name for the main UI form): Contains the user interface design and event handling code to update the UI.
-
-Process.cs: Defines a class representing a process, containing properties such as ProcessID, ArrivalTime, BurstTime, RemainingTime, CompletionTime, TurnaroundTime, WaitingTime.
-
-SJF_Preemptive_Scheduler.cs (or similar name for the logic): Contains the core logic for implementing the SJF Preemptive algorithm, including scheduling functions and calculating various times.
-
-UI files: May include .resx and .Designer.cs files related to the graphical interface design.
-
-Technologies Used
-C#: The primary programming language for the project.
-
-.NET Framework / .NET Core: The development platform.
-
-Windows Forms / WPF: (Choose one based on your GUI design preference).
+This project is distributed under the MIT License. See [LICENSE](LICENSE).

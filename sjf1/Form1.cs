@@ -1,187 +1,128 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
-using System.Text;
-using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using ProcessScheduler.Scheduling;
 
 namespace ProcessScheduler
 {
     public partial class Form1 : Form
     {
-        private readonly List<Process> processes = new List<Process>();
-    private Thread schedulingThread;
-        private bool isScheduling = false;
+        private readonly List<SchedulingProcess> processes = new List<SchedulingProcess>();
+        private bool isScheduling;
 
         public Form1()
         {
             InitializeComponent();
+            Text = "Preemptive SJF Process Scheduler";
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            AcceptButton = btnAddProcess;
+            txtAvgWaitingTime.ReadOnly = true;
+            txtAvgTurnaroundTime.ReadOnly = true;
+            lblTimeline.AutoEllipsis = true;
         }
-
-
-
-
-
 
         private void btnAddProcess_Click_1(object sender, EventArgs e)
         {
-            if (int.TryParse(txtArrivalTime.Text, out int arrivalTime) &&
-                int.TryParse(txtBurstTime.Text, out int burstTime))
+            int arrivalTime;
+            int burstTime;
+            if (!int.TryParse(txtArrivalTime.Text.Trim(), out arrivalTime) || arrivalTime < 0)
             {
-                processes.Add(new Process(arrivalTime, 0, burstTime));
-                lstProcesses.Items.Add($"Process {processes.Count} - Arrival: {arrivalTime}, Burst: {burstTime}");
-                txtArrivalTime.Clear();
-                txtBurstTime.Clear();
+                ShowValidation("Arrival time must be a non-negative integer.");
+                txtArrivalTime.Focus();
+                return;
             }
-            else
+            if (!int.TryParse(txtBurstTime.Text.Trim(), out burstTime) || burstTime <= 0)
             {
-                MessageBox.Show("Please enter valid numbers for arrival time and burst time.", "Invalid Input", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ShowValidation("Burst time must be a positive integer.");
+                txtBurstTime.Focus();
+                return;
             }
+            if (isScheduling) return;
+
+            var process = new SchedulingProcess(processes.Count + 1, arrivalTime, burstTime);
+            processes.Add(process);
+            lstProcesses.Items.Add(FormatProcess(process));
+            txtArrivalTime.Clear();
+            txtBurstTime.Clear();
+            txtArrivalTime.Focus();
+            ClearResults();
         }
 
-
-
-
-
-
-        private void btnStartScheduling_Click_1(object sender, EventArgs e)
+        private async void btnStartScheduling_Click_1(object sender, EventArgs e)
         {
             if (processes.Count == 0)
             {
-                MessageBox.Show("No processes to schedule.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Add at least one process before starting the simulation.", "No processes", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-
-            if (isScheduling)
-            {
-                MessageBox.Show("Scheduling is already in progress.", "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+            if (isScheduling) return;
 
             isScheduling = true;
-            schedulingThread = new Thread(ScheduleProcesses);
-            schedulingThread.Start();
-        }
-        private void ScheduleProcesses()
-        {
-            int currentTime = 0;
-            int totalWaitingTime = 0;
-            int totalCompletionTime = 0;
-            Process currentProcess = null;
-            int remainingBurstTime = 0;
-            StringBuilder timeline = new StringBuilder();
-
-            while (true)
+            btnStartScheduling.Enabled = false;
+            btnAddProcess.Enabled = false;
+            ClearResults();
+            try
             {
-                var nextProcess = processes
-                    .Where(p => p.ArrivalTime <= currentTime && p.RemainingTime > 0)
-                    .OrderBy(p => p.RemainingTime)
-                    .FirstOrDefault();
-
-                if (nextProcess != null)
+                var snapshot = processes.Select(p => new SchedulingProcess(p.Id, p.ArrivalTime, p.BurstTime)).ToList();
+                var result = await Task.Run(() => SjfPreemptiveScheduler.Schedule(snapshot));
+                lstResults.BeginUpdate();
+                foreach (var process in result.Processes.OrderBy(p => p.Id))
                 {
-                    if (currentProcess != null && nextProcess.RemainingTime < currentProcess.RemainingTime)
-                    {
-                        currentProcess.RemainingTime = remainingBurstTime;
-                        currentProcess = nextProcess;
-                        remainingBurstTime = currentProcess.RemainingTime;
-                    }
-                    else if (currentProcess == null)
-                    {
-                        currentProcess = nextProcess;
-                        remainingBurstTime = currentProcess.RemainingTime;
-                    }
-
-                    timeline.AppendLine($"P{processes.IndexOf(currentProcess) + 1} | {currentTime}");
-                    remainingBurstTime--;
-                    currentProcess.RemainingTime--;
-                    currentTime++;
-
-                    if (currentProcess.RemainingTime == 0)
-                    {
-                        currentProcess.CompletionTime = currentTime;
-                        int waitingTime = currentTime - currentProcess.ArrivalTime - currentProcess.BurstTime;
-
-                        totalWaitingTime += waitingTime;
-                        totalCompletionTime += currentProcess.CompletionTime;
-
-                        Invoke(new Action(() =>
-                        {
-                            lstResults.Items.Add($"Process {processes.IndexOf(currentProcess) + 1} - Arrival: {currentProcess.ArrivalTime}, Burst: {currentProcess.BurstTime}, Waiting: {waitingTime}, Completion: {currentProcess.CompletionTime}");
-                        }));
-
-                        currentProcess = null;
-                    }
+                    lstResults.Items.Add(string.Format("P{0}: CT={1}, TAT={2}, WT={3}", process.Id, process.CompletionTime, process.TurnaroundTime, process.WaitingTime));
                 }
-                else
-                {
-                    currentTime++;
-                }
-
-                if (processes.All(p => p.RemainingTime == 0))
-                {
-                    break;
-                }
-
-                Thread.Sleep(100);
+                lstResults.EndUpdate();
+                txtAvgWaitingTime.Text = result.AverageWaitingTime.ToString("F2");
+                txtAvgTurnaroundTime.Text = result.AverageTurnaroundTime.ToString("F2");
+                lblTimeline.Text = string.Join("  |  ", result.Timeline.Select(FormatSegment));
             }
-
-            double avgWaitingTime = (double)totalWaitingTime / processes.Count;
-            double avgCompletionTime = (double)totalCompletionTime / processes.Count;
-
-            Invoke(new Action(() =>
+            catch (Exception ex)
             {
-                txtAvgWaitingTime.Text = avgWaitingTime.ToString("F2");
-                txtAvgTurnaroundTime.Text = avgCompletionTime.ToString("F2");
-                lblTimeline.Text = timeline.ToString();
+                MessageBox.Show("The schedule could not be calculated: " + ex.Message, "Scheduling error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
                 isScheduling = false;
-            }));
-        }
-
-
-
-
-        protected override void OnFormClosed(FormClosedEventArgs e)
-        {
-            if (schedulingThread != null && schedulingThread.IsAlive)
-            {
-                schedulingThread.Join();
+                btnStartScheduling.Enabled = true;
+                btnAddProcess.Enabled = true;
             }
-            base.OnFormClosed(e);
         }
 
+        private static string FormatProcess(SchedulingProcess process)
+        {
+            return string.Format("P{0}  |  Arrival: {1}  |  Burst: {2}", process.Id, process.ArrivalTime, process.BurstTime);
+        }
 
+        private static string FormatSegment(ExecutionSegment segment)
+        {
+            return string.Format("{0}[{1}-{2}]", segment.IsIdle ? "Idle" : "P" + segment.ProcessId, segment.StartTime, segment.EndTime);
+        }
 
-        private void lstProcesses_SelectedIndexChanged(object sender, EventArgs e) { }        
-        private void lstResults_SelectedIndexChanged(object sender, EventArgs e){ }
+        private void ShowValidation(string message)
+        {
+            MessageBox.Show(message, "Invalid input", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private void ClearResults()
+        {
+            lstResults.Items.Clear();
+            txtAvgWaitingTime.Clear();
+            txtAvgTurnaroundTime.Clear();
+            lblTimeline.Text = "Add processes, then start the simulation.";
+        }
+
+        private void lstProcesses_SelectedIndexChanged(object sender, EventArgs e) { }
+        private void lstResults_SelectedIndexChanged(object sender, EventArgs e) { }
         private void txtArrivalTime_TextChanged(object sender, EventArgs e) { }
         private void txtBurstTime_TextChanged(object sender, EventArgs e) { }
         private void txtAvgWaitingTime_TextChanged(object sender, EventArgs e) { }
         private void txtAvgTurnaroundTime_TextChanged(object sender, EventArgs e) { }
         private void lblTimeline_Click(object sender, EventArgs e) { }
-        private void Form1_Load(object sender, EventArgs e){}
-        private void txtBurstTime_TextChanged_1(object sender, EventArgs e)  {}
+        private void Form1_Load(object sender, EventArgs e) { }
+        private void txtBurstTime_TextChanged_1(object sender, EventArgs e) { }
         private void label1_Click(object sender, EventArgs e) { }
-
-    }
-
-
-
-
-
-    public class Process
-    {
-        public int ArrivalTime { get; }
-        public int BurstTime { get; }
-        public int RemainingTime { get; set; }
-        public int CompletionTime { get; set; }
-
-        public Process(int arrivalTime, int priority, int burstTime)
-        {
-            ArrivalTime = arrivalTime;
-            BurstTime = burstTime;
-            RemainingTime = burstTime;
-            CompletionTime = 0;
-        }
     }
 }
