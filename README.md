@@ -1,5 +1,7 @@
 # Preemptive SJF Process Scheduler
 
+[![CodeQL](https://github.com/tahadeab/stoppable-shortest-first-algorithm/actions/workflows/codeql.yml/badge.svg)](https://github.com/tahadeab/stoppable-shortest-first-algorithm/actions/workflows/codeql.yml)
+
 A dual-edition learning product for **Preemptive Shortest Job First**, also known as **Shortest Remaining Time First (SRTF)**. The repository contains two independent applications that implement the same deterministic scheduling rules:
 
 - A **C# Windows Forms desktop application** for Windows.
